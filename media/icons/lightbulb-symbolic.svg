@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="240" viewBox="0 0 240 240">
+  <title>lightbulb-symbolic.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M96 164 C96 142 66 132 66 96 C66 66.177 90.177 42 120 42 C149.823 42 174 66.177 174 96 C174 132 144 142 144 164 Z" fill="#fbb03b" stroke="#f15a24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="108,164 108,118 96,102 108,92 120,106 132,92 144,102 132,118 132,164" fill="#fbb03b" stroke="#1f2937" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M99 182 L141 182 M103 199 L137 199 M113 216 L127 216" fill="#fbb03b" stroke="#f15a24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M120 24 L120 10 M62 46 L51 35 M178 46 L189 35 M40 98 L24 98 M200 98 L216 98" fill="#fbb03b" stroke="#f7931e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

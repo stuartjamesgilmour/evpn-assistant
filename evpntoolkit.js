@@ -5,7 +5,7 @@
 // JavaScript Gnome extension for ExpressVPN Shell Control.
 // 
 // @author Stuart J Gilmour
-// @copyright Copyright 2022, Stuart J Gilmour.
+// @copyright Copyright 2026, Stuart J Gilmour.
 // 
 // Reference Materal:
 // https://gjs.guide/guides/gio/subprocesses.html
@@ -34,13 +34,15 @@
 // THE SOFTWARE.
 // 
 
-const GObject = imports.gi.GObject;
-const Gio = imports.gi.Gio;
-const Clutter = imports.gi.Clutter;
-const GLib = imports.gi.GLib;
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-const Utils = Me.imports.utils;
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import * as Utils from './utils.js';
+import Clutter from 'gi://Clutter';
+import GioUnix from 'gi://GioUnix';
+
+Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 
 // 
 // AssistantToolkit
@@ -49,7 +51,7 @@ const Utils = Me.imports.utils;
 // @constructor
 // @return {Object} instance
 // 
-var AssistantToolkit = class AssistantToolkit 
+export const AssistantToolkit = class AssistantToolkit 
 {
      constructor() 
      {
@@ -66,7 +68,7 @@ var AssistantToolkit = class AssistantToolkit
      {
           let connectionState = Symbol.for("Unknown");
 
-          var cmdArgs = ['/usr/bin/expressvpn', 'status'];
+          var cmdArgs = ['/usr/local/bin/expressvpnctl', 'status'];
 
           var cmdType = Symbol.for("CheckVpnStatus");
           connectionState = await this._eVpnCommand(cmdArgs, cmdType);
@@ -82,7 +84,7 @@ var AssistantToolkit = class AssistantToolkit
 
      async EVpnCommandConnect(vpnDest)
      {
-          var cmdArgs = ['/usr/bin/expressvpn', 'connect'];
+          var cmdArgs = ['/usr/local/bin/expressvpnctl', 'connect'];
           cmdArgs.push(vpnDest);
 
           var cmdType = Symbol.for("Connect");
@@ -100,7 +102,7 @@ var AssistantToolkit = class AssistantToolkit
 
      async EVpnCommandDisconnect()
      {
-          var cmdArgs = ['/usr/bin/expressvpn', 'disconnect'];
+          var cmdArgs = ['/usr/local/bin/expressvpnctl', 'disconnect'];
 
           var cmdType = Symbol.for("Disconnect");
 
@@ -118,143 +120,41 @@ var AssistantToolkit = class AssistantToolkit
      // @param cmdType - Symbol to define the kind of cmd being executed.
      // 
 
-     async _eVpnCommand(cmdArgs, cmdType)
+     async _eVpnCommand(cmdArgs, cmdType) 
      {
           Utils.logDebug("Executing cmd: " + cmdArgs.join(" ") + ". Cmd type: " + Symbol.keyFor(cmdType).toString());
 
-          const [res, pid, stdin, stdout, stderr] =
-               GLib.spawn_async_with_pipes(null, cmdArgs, null, GLib.SpawnFlags.DO_NOT_REAP_CHILD, null);
-          GLib.close(stdin);
-
-          Utils.logDebug("Pid for cmd " + cmdArgs.join(" ") + ": " + pid);
-
-          // Get stdout stream
-          let stdoutStream = new Gio.DataInputStream(
-               {
-                    base_stream: new Gio.UnixInputStream({ fd: stdout, close_fd: true }),
-                    close_base_stream: true
-               });
-
-          // Perform the reading of stdout async
-          let stdoutLines = [];
-          this._readOutputAsync(stdoutStream, stdoutLines);
-
-          // Get stderr stream
-          let stderrStream = new Gio.DataInputStream(
-               {
-                    base_stream: new Gio.UnixInputStream({ fd: stderr, close_fd: true }),
-                    close_base_stream: true
-               });
-
-          // Perform the reading of stderr async
-          let stderrLines = [];
-          this._readOutputAsync(stderrStream, stderrLines);
-
-          var connectionState = Symbol.for("Unknown");
+          let connectionState = Symbol.for("Unknown");
 
           try
           {
-               // Setup a watch on the child process and wait for completion
-               await this._waitOnSubProcessToComplete(cmdArgs, pid, stdoutLines, stdoutStream, stderrStream);
+               // This correctly handles the argv array in GJS
+               const proc = Gio.Subprocess.new(
+                    cmdArgs,
+                    Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
+               );
 
-               // Process the VPN status check results from stdout, if the cmdType is for a 'CheckVpnStatus'
-               //if (Symbol.keyFor(cmdType).toString() === "CheckVpnStatus" || Symbol.keyFor(cmdType).toString() === "Connect")
+               // Natively read all stdout and stderr data as strings asynchronously
+               // Note: communicate_utf8_async returns a tuple of [success, stdout, stderr] in older versions, 
+               // but in modern ESM GJS it returns [stdout, stderr] directly.
+               const [stdoutBytes, stderrBytes] = await proc.communicate_utf8_async(null, null);
+
+               // Split standard output into an array of lines matching your original logic
+               const stdoutLines = stdoutBytes ? stdoutBytes.split('\n').filter(line => line.length > 0) : [];
+
+               Utils.logDebug("Lines read: " + stdoutLines.length);
+               stdoutLines.forEach(element => Utils.logDebug(element));
+
+               // Process the VPN status check results
                connectionState = await this._processVpnStatus(stdoutLines);
+
           }
           catch (e)
           {
-               // If an error occurred, we can report it using reject()
-               logError("Unable to determine VPN status. Child process most likely failed to read results from stdout. Is ExpressVPN installed?");
+               logError("Unable to determine VPN status. Child process most likely failed to read results. Is ExpressVPN installed? Error: " + e.message);
           }
 
           return connectionState;
-     }
-
-     // 
-     // Recursive function to read stream output asynchronously
-     // 
-     // @method readOutputAsync
-     // @param {String} stream for which text is to be read [stdout, stdin, stderr]
-     // @return {Object} an array of strings from the stream output
-     // 
-     _readOutputAsync(stream, lineBuffer)
-     {
-          stream.read_line_async(0, null, (stream, async_res) =>
-          {
-               try
-               {
-                    let data, len;
-                    [data, len] = stream.read_line_finish_utf8(async_res);
-
-                    if (data !== null && len > 0)
-                    {
-                         // Collect the output
-                         lineBuffer.push(data);
-
-                         // Keep calm and carry on recursively reading until done
-                         this._readOutputAsync(stream, lineBuffer);
-                    }
-               }
-               catch (e)
-               {
-                    logError(e);
-               }
-
-               return lineBuffer;
-          });
-     }
-
-     // 
-     // @method _waitOnSubProcessToComplete
-     //
-     // @description Generic method to wait on a subprocess to complete. The method being waiting on
-     //              is 'readOutputAsync'. This method lets us know when the subprocess has completed.
-     //              It is at this point that we know the underlying buffer with the stdout lines is
-     //              now ready to be processed.
-     //
-     // @private method
-     //
-     // @param cmdArgs - array of strings representing the cmd to be executed
-     // @param pid - The pid to be monitored for completion
-     // @param stdoutLines - An array of strings representing the stdout returned from the cmd execution
-     // @param stdoutStream - The underlying stdout stream
-     // @param stderrStream - The underlying stderr stream
-     // 
-     async _waitOnSubProcessToComplete(cmdArgs, pid, stdoutLines, stdoutStream, stderrStream)
-     {
-          return new Promise((resolve, reject) =>
-          {
-               GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, pid, (pid, status) =>
-               {
-                    // If the child process was successful
-                    if (status === 0)
-                    {
-                         Utils.logDebug("Subprocess callback for cmd " + cmdArgs.join(" ") + " pid: " + pid);
-
-                         let count = stdoutLines.length;
-                         Utils.logDebug("Lines read: " + count);
-
-                         stdoutLines.forEach(element =>
-                         {
-                              Utils.logDebug(element);
-                         });
-
-                         resolve(stdoutLines);
-                    }
-                    else
-                    {
-                         //logError("Child process failed with status: " + status);
-                         reject("Unable to process stdout")
-                    }
-
-                    Utils.logDebug("Closing streams and pid");
-
-                    // Close the streams and process
-                    stdoutStream.close(null);
-                    stderrStream.close(null);
-                    GLib.spawn_close_pid(pid);
-               });
-          })
      }
 
      //
@@ -280,50 +180,49 @@ var AssistantToolkit = class AssistantToolkit
 
      async _processVpnStatus(lineBuffer)
      {
-          return new Promise((resolve, reject) =>
+          if (!lineBuffer || lineBuffer.length === 0)
           {
-               if (lineBuffer.count === 0)
-                    return reject(Symbol.for("Unknown"));
+               return Symbol.for("Unknown");
+          }
 
-               lineBuffer.forEach(line =>
+          for (const line of lineBuffer)
+          {
+               if (line.includes("Connected"))
                {
-                    if (line.includes("Connected"))
-                    {
-                         Utils.logInfo("*** Connected ***");
-                         return resolve(Symbol.for("Connected"));
-                    }
+                    Utils.logInfo("*** Connected ***");
+                    return Symbol.for("Connected");
+               }
 
-                    if (line.includes("Not connected"))
-                    {
-                         Utils.logInfo("*** Not Connected ***");
-                         return resolve(Symbol.for("NotConnected"));
-                    }
+               if (line.includes("Not connected"))
+               {
+                    Utils.logInfo("*** Not Connected ***");
+                    return Symbol.for("NotConnected");
+               }
 
-                    if (line.includes("Disconnected"))
-                    {
-                         Utils.logInfo("*** Disconnected ***");
-                         return resolve(Symbol.for("Disconnected"));
-                    }
+               if (line.includes("Disconnected"))
+               {
+                    Utils.logInfo("*** Disconnected ***");
+                    return Symbol.for("Disconnected");
+               }
 
-                    if (line.includes('Connecting') || line.includes('Disconnecting') || line.includes('Reconnecting'))
-                    {
-                         Utils.logInfo("*** Negotiating Connection Status ***");
-                         return resolve(Symbol.for("Pending"));
-                    }
+               if (line.includes('Connecting') || line.includes('Disconnecting') || line.includes('Reconnecting'))
+               {
+                    Utils.logInfo("*** Negotiating Connection Status ***");
+                    return Symbol.for("Pending");
+               }
 
-                    if (line.includes("A new version is available"))
-                    {
-                         Utils.logInfo("*** Update Available ***");
-                    }
+               if (line.includes("A new version is available"))
+               {
+                    Utils.logInfo("*** Update Available ***");
+               }
 
-                    if (line.includes("- To protect your privacy if your VPN connection unexpectedly drops"))
-                    {
-                         Utils.logInfo("*** Hints & Tips Available ***");
-                    }
-               });
+               if (line.includes("- To protect your privacy if your VPN connection unexpectedly drops"))
+               {
+                    Utils.logInfo("*** Hints & Tips Available ***");
+               }
+          }
 
-               Utils.logNewline();
-               return resolve(Symbol.for("Unknown"));
-          });
+          Utils.logNewline();
+          return Symbol.for("Unknown");
      }
 }

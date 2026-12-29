@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 384">
+  <defs>
+    <style>
+      .cls-1{fill:#fff41e;fill-rule:evenodd}
+      .cls-2{fill:#1f7848;fill-rule:evenodd}
+      .cls-3{fill:#e80006;fill-rule:evenodd}
+      .cls-4{fill:#000000;fill-rule:evenodd}
+    </style>
+  </defs>
+  <title>ghana.svg</title>
+  <g id="svg378">
+    <rect id="rect171" x="-0.053" y="0" width="640" height="383.877" class="cls-1"/>
+    <rect id="rect256" x="0" y="256.515" width="640" height="127.485" class="cls-2"/>
+    <rect id="rect255" x="0" y="0" width="639.947" height="127.729" class="cls-3"/>
+    <polygon id="path349" points="366.137,256.233 319.535,226.274 273.156,256.515 290.392,207.365 244.15,177.004 301.36,176.56 319.132,127.53 337.262,176.439 394.518,176.519 348.499,207.163" class="cls-4"/>
+  </g>
+</svg>
