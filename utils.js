@@ -12,7 +12,7 @@
 // @license
 // The MIT License (MIT)
 // 
-// Copyright 2022, Stuart J Gilmour
+// Copyright 2026, Stuart J Gilmour
 // 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -33,18 +33,18 @@
 // THE SOFTWARE.
 // 
 
-const Gio = imports.gi.Gio;
-const GLib = imports.gi.GLib;
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-const Config = imports.misc.config;
-const EVpn = Me.imports.evpntoolkit;
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
+import * as EVpn from './evpntoolkit.js';
 
-var kDebug = true;
-var kInfo = true;
-var kTrace = true;
+export let kDebug = true;
+export let kInfo = true;
+export let kTrace = true;
 
-var EvpnState = Object.freeze({
+export const EvpnState = Object.freeze({
     Unknown: Symbol("Unknown"),
     Pending: Symbol("Pending"),
     NotConnected: Symbol("NotConnected"),
@@ -55,7 +55,7 @@ var EvpnState = Object.freeze({
     Reconnecting: Symbol("Reconnecting")
 });
 
-var CmdType = Object.freeze({
+export const CmdType = Object.freeze({
     cmdCheckVpnStatus: Symbol("CheckVpnStatus"),
     cmdConnect: Symbol("Connect"),
     cmdDisconnect: Symbol("Disconnect"),
@@ -64,9 +64,22 @@ var CmdType = Object.freeze({
 //
 // Is the string really empty
 //
-function isEmpty(str)
+export function isEmpty(str)
 {
     return (str === undefined || str == null || str.length <= 0) ? true : false;
+}
+
+// 
+// Sets the logging
+// 
+// @method setLoggingLevel
+// @param {boolean} debug output
+// 
+export function setLoggingLevel(enabled)
+{
+    kDebug = enabled;
+    kInfo = enabled;
+    kTrace = enabled;
 }
 
 // 
@@ -75,7 +88,7 @@ function isEmpty(str)
 // @method logDebug
 // @param {string} debug output
 // 
-function logDebug(msg)
+export function logDebug(msg)
 {
     if (kDebug)
     {
@@ -89,7 +102,7 @@ function logDebug(msg)
 // @method logInfo
 // @param {string} trace output
 // 
-function logTrace(msg)
+export function logTrace(msg)
 {
     if (kTrace)
     {
@@ -103,7 +116,7 @@ function logTrace(msg)
 // @method logInfo
 // @param {string} info output
 // 
-function logInfo(msg)
+export function logInfo(msg)
 {
     if (kInfo)
     {
@@ -117,7 +130,7 @@ function logInfo(msg)
 // @method logError
 // @param {String} error output
 // 
-function logError(msg)
+export function logError(msg)
 {
     log(`[Evpn Error]: ${msg}`);
 }
@@ -127,7 +140,7 @@ function logError(msg)
 // 
 // @method logNewline
 // 
-function logNewline()
+export function logNewline()
 {
     if (kInfo && kDebug && kTrace)
         log("");
@@ -136,18 +149,18 @@ function logNewline()
 //https://stackoverflow.com/questions/5623838/rgb-to-hex-and-hex-to-rgb
 //
 // I also like simple and this makes sense to me.
-function hex2rgb(hex)
+export function hex2rgb(hex)
 {
     return ['0x' + hex[1] + hex[2] | 0, '0x' + hex[3] + hex[4] | 0, '0x' + hex[5] + hex[6] | 0];
 }
 
-function hexToRGBA(hexcode, opacity)
+export function hexToRGBA(hexcode, opacity)
 {
     return 'rgba(' + (hex = hex.replace('#', '')).match(new RegExp('(.{' + hex.length / 3 + '})', 'g')).map(function (l) { return parseInt(hex.length % 2 ? l + l : l, 16) }).concat(isFinite(opacity) ? opacity : 1).join(',') + ')';
 }
 
 // https://stackoverflow.com/questions/5623838/rgb-to-hex-and-hex-to-rgb 
-function rgbToHex(red, green, blue)
+export function rgbToHex(red, green, blue)
 {
     const rgb = (red << 16) | (green << 8) | (blue << 0);
     return '#' + (0x1000000 + rgb).toString(16).slice(1);

@@ -1,323 +1,452 @@
 'use strict';
 
-// 
 // extension evpn-assistant - settingsPage.js
-// JavaScript Gnome extension for ExpressVPN Shell Control.
-// 
-// @author    : Stuart J Gilmour
-// @copyright : Copyright 2022, Stuart J Gilmour.
+// GNOME Shell 50 preferences page for EVPN Assistant.
 //
-// Reference Materal:
-// https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.PreferencesGroup.html
-// https://docs.gtk.org/gtk3/index.html
-// https://github.com/aha999/DonateButtons
-// https://github.com/Ileriayo/markdown-badges
+// Copyright 2026, Stuart J Gilmour.
+//
+// SPDX-License-Identifier: MIT
 
-//
-// @license
-//
-// Copyright 2022, Stuart J Gilmour
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-// THE SOFTWARE.
-//
+import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+import GObject from 'gi://GObject';
+import GLib from 'gi://GLib';
 
-const { Adw, GLib, Gdk, Gtk, GObject, GdkPixbuf } = imports.gi;
+import { gettext as _ } from
+    'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-
-const Gettext = imports.gettext.domain(Me.metadata['gettext-domain']);
-const _ = Gettext.gettext;
-
-var SettingsPage = GObject.registerClass(
-    class EvpnAssistantSettingsPage extends Adw.PreferencesPage 
+export const SettingsPage = GObject.registerClass(
+    class EvpnAssistantSettingsPage extends Adw.PreferencesPage
     {
-        //
-        // General settings page initialisation
-        //
-
-        _init(settings) 
+        _init(settings, metadata, extensionPath)
         {
-            super._init({ title: _("Settings"), icon_name: 'preferences-system-symbolic', name: 'GeneralPage' });
+            super._init({
+                title: _('Settings'),
+                icon_name: 'preferences-system-symbolic',
+                name: 'GeneralPage',
+            });
+
             this._settings = settings;
+            this._metadata = metadata;
+            this._extensionPath = extensionPath;
 
-            let headerGroup = new Adw.PreferencesGroup();
+            this._buildHeader();
+            this._buildGeneralSettings();
+            this._buildEnvironment();
+            this._buildLinks();
+        }
 
-            let orientationBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: false, vexpand: false });
+        // -----------------------------------------------------------------
+        // Header
+        // -----------------------------------------------------------------
 
-            let headingLabel = new Gtk.Label({
+        _buildHeader()
+        {
+            const group = new Adw.PreferencesGroup();
+
+            const box = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 6,
+                margin_top: 12,
+                margin_bottom: 12,
+                margin_start: 12,
+                margin_end: 12,
+                hexpand: true,
+            });
+
+            const heading = new Gtk.Label({
                 label: '<span size="larger"><b>EVPN Assistant</b></span>',
                 use_markup: true,
-                margin_bottom: 15,
-                vexpand: true,
-                valign: Gtk.Align.FILL
+                margin_bottom: 6,
             });
 
-            let subheadingLabel = new Gtk.Label({
-                label: '<span size="smaller"><i>The unofficial GNOME assistant by Stuart J Gilmour</i></span>',
+            const subheading = new Gtk.Label({
+                label:
+                    '<span size="smaller"><i>' +
+                    _('The unofficial GNOME assistant by Stuart J Gilmour') +
+                    '</i></span>',
                 use_markup: true,
-                margin_bottom: 15,
-                vexpand: true,
-                valign: Gtk.Align.FILL
+                margin_bottom: 6,
+                wrap: true,
             });
 
-            let oneLinePlugDescription = new Gtk.Label({
-                label: _("Allows ExpressVPN to be controlled through the GNOME shell"),
-                margin_bottom: 3,
-                hexpand: false,
-                vexpand: false
+            const description = new Gtk.Label({
+                label: _(
+                    'Allows ExpressVPN to be controlled through the GNOME Shell'
+                ),
+                wrap: true,
+                justify: Gtk.Justification.CENTER,
             });
 
-            orientationBox.append(headingLabel);
-            orientationBox.append(subheadingLabel);
-            orientationBox.append(oneLinePlugDescription);
+            box.append(heading);
+            box.append(subheading);
+            box.append(description);
 
-            headerGroup.add(orientationBox);
+            group.add(box);
+            this.add(group);
+        }
 
-            // Add the header to the page
-            this.add(headerGroup);
+        // -----------------------------------------------------------------
+        // General settings
+        // -----------------------------------------------------------------
 
-            // General Settings
-            let generalGroup = new Adw.PreferencesGroup({ title: _("General Settings") });
-
-            //
-            // Toggle polling on or off
-            //
-
-            let togglePollingSwitch = new Gtk.Switch({
-                valign: Gtk.Align.CENTER,
-                active: this._settings.get_boolean('polling-on-off-toggle')
+        _buildGeneralSettings()
+        {
+            const group = new Adw.PreferencesGroup({
+                title: _('General Settings'),
             });
 
-            let togglePollingRow = new Adw.ActionRow({
-                title: _("Allow Polling"),
-                subtitle: _("Turns VPN status polling on or off"),
-                activatable_widget: togglePollingSwitch
+            // Polling toggle
+
+            const pollingToggleRow = new Adw.SwitchRow({
+                title: _('Allow Polling'),
+                subtitle: _('Turns VPN status polling on or off'),
             });
 
-            togglePollingSwitch.connect('notify::active', (widget) =>
-            {
-                this._settings.set_boolean('polling-on-off-toggle', widget.get_active());
+            this._settings.bind(
+                'polling-on-off-toggle',
+                pollingToggleRow,
+                'active',
+                Gio.SettingsBindFlags.DEFAULT
+            );
+
+            group.add(pollingToggleRow);
+
+            // Polling interval
+
+            const pollingAdjustment = new Gtk.Adjustment({
+                lower: 10,
+                upper: 600,
+                step_increment: 1,
+                page_increment: 10,
+                value: this._settings.get_int('polling-interval'),
             });
 
-            togglePollingRow.add_suffix(togglePollingSwitch);
-            generalGroup.add(togglePollingRow);
-
-            //
-            // Current polling interval - min 10sec, max 10mins
-            //
-
-            let pollingIntervalSpinButton = new Gtk.SpinButton({
-                adjustment: new Gtk.Adjustment({
-                    lower: 10,
-                    upper: 600,
-                    step_increment: 1,
-                    page_increment: 10,
-                    value: this._settings.get_int('polling-interval')
-                }),
-                climb_rate: 5,
+            const pollingSpinButton = new Gtk.SpinButton({
+                adjustment: pollingAdjustment,
+                climb_rate: 1,
+                digits: 0,
                 numeric: true,
-                update_policy: 'if-valid',
-                valign: Gtk.Align.CENTER
-            });
-
-            let pollingIntervalRow = new Adw.ActionRow({
-                title: _("Current Polling Interval"),
-                subtitle: _("Interval in seconds for refreshing the VPN status"),
-                activatable_widget: pollingIntervalSpinButton
-            });
-
-            pollingIntervalSpinButton.connect('value-changed', (widget) =>
-            {
-                this._settings.set_int('polling-interval', widget.get_value());
-            });
-
-            pollingIntervalRow.add_suffix(pollingIntervalSpinButton);
-            generalGroup.add(pollingIntervalRow);
-
-            //
-            // Where do you want to display the extension 
-            //
-
-            let panelPos = new Gtk.StringList();
-            panelPos.append(_("Center"));
-            panelPos.append(_("Right"));
-            panelPos.append(_("Left"));
-            let panelPosRow = new Adw.ComboRow({
-                title: _("Position In Panel"),
-                subtitle: _("Where should the extension be positioned on the desktop"),
-                model: panelPos,
-                selected: this._settings.get_enum('position-in-panel')
-            });
-
-            panelPosRow.connect("notify::selected", (widget) =>
-            {
-                this._settings.set_enum('position-in-panel', widget.selected);
-            });
-
-            generalGroup.add(panelPosRow);
-
-            //
-            // Toggle logging on or off
-            //
-
-            let toggleLoggingSwitch = new Gtk.Switch({
                 valign: Gtk.Align.CENTER,
-                active: this._settings.get_boolean('logging-on-off-toggle')
+                width_chars: 5,
             });
 
-            let toggleLoggingRow = new Adw.ActionRow({
-                title: _("Allow Logging"),
-                subtitle: _("Turns logging events on / off - [Evpn Info] | [Evpn Debug] | [Evpn Trace]"),
-                tooltip_text: _("If you have any issues, logs can be captured via the following cmd, creating a logfile at the root of your home directory: journalctl -f /usr/bin/gnome-shell 2>&1 | grep -i Evpn > ~/evpn-assistant.log &"),
-                activatable_widget: toggleLoggingSwitch
+            const pollingRow = new Adw.ActionRow({
+                title: _('Current Polling Interval'),
+                subtitle: _(
+                    'Interval in seconds for refreshing the VPN status'
+                ),
+                activatable_widget: pollingSpinButton,
             });
 
-            toggleLoggingSwitch.connect('notify::active', (widget) =>
+            pollingSpinButton.connect('value-changed', widget =>
             {
-                this._settings.set_boolean('logging-on-off-toggle', widget.get_active());
+                this._settings.set_int(
+                    'polling-interval',
+                    widget.get_value_as_int()
+                );
             });
 
-            toggleLoggingRow.add_suffix(toggleLoggingSwitch);
-            generalGroup.add(toggleLoggingRow);
+            // Keep the spin button synchronised with external setting changes.
+            this._settings.bind(
+                'polling-interval',
+                pollingAdjustment,
+                'value',
+                Gio.SettingsBindFlags.DEFAULT
+            );
 
-            // 
-            // Allow a custom colour choice for group icons
-            // 
+            pollingRow.add_suffix(pollingSpinButton);
+            group.add(pollingRow);
 
-            let colourGroupIconButton = new Gtk.ColorButton();
-            let groupIconColour = new Gdk.RGBA();
+            // Panel position
 
-            let colourGroupIconButtonRow = new Adw.ActionRow({
-                title: _("Custom Group Icon Colour"),
-                subtitle: _("Customise the colour representing the fill for the group icons"),
-                activatable_widget: colourGroupIconButton
+            const panelPositions = new Gtk.StringList();
+
+            panelPositions.append(_('Center')); // Index 0
+            panelPositions.append(_('Right'));  // Index 1
+            panelPositions.append(_('Left'));   // Index 2
+
+            const panelPositionRow = new Adw.ComboRow({
+                title: _('Position In Panel'),
+                subtitle: _(
+                    'Where should the extension be positioned on the desktop'
+                ),
+                model: panelPositions,
             });
 
-            let customGroupIconRGBColour = this._settings.get_string('custom-group-icon-colour');
+            // 1. Map index order to your schema's enum values
+            const enumValues = ['center', 'right', 'left'];
 
-            groupIconColour.parse(customGroupIconRGBColour);
-            colourGroupIconButton.set_rgba(groupIconColour);
+            // 2. Set the initial UI state safely from GSettings
+            const initialEnum = this._settings.get_enum('position-in-panel');
+            panelPositionRow.selected = initialEnum;
 
-            colourGroupIconButton.connect('color-set', (widget) =>
+            // 3. UI -> Settings: Save to GSettings using set_enum when changed
+            panelPositionRow.connect('notify::selected', (widget) =>
             {
-                let rgb = widget.get_rgba();
-                this._settings.set_string('custom-group-icon-colour', rgb.to_string());
+                this._settings.set_enum(
+                    'position-in-panel',
+                    widget.selected
+                );
             });
 
-            colourGroupIconButtonRow.add_suffix(colourGroupIconButton);
-            generalGroup.add(colourGroupIconButtonRow);
-
-            // 
-            // Allow a custom colour choice for menu text labels
-            // 
-
-            let colourTextButton = new Gtk.ColorButton();
-            let menuTextColour = new Gdk.RGBA();
-
-            let colourTextButtonRow = new Adw.ActionRow({
-                title: _("Custom Menu Text Colour"),
-                subtitle: _("Customise the colour representing the fill for the menu labels"),
-                activatable_widget: colourTextButton
-            });
-
-            let customLabelTextRGBColour = this._settings.get_string('custom-menu-label-text-colour');
-
-            menuTextColour.parse(customLabelTextRGBColour);
-            colourTextButton.set_rgba(menuTextColour);
-
-            colourTextButton.connect('color-set', (widget) =>
+            // 4. Settings -> UI: Watch for changes and update the UI dropdown
+            this._settings.connect('changed::position-in-panel', () =>
             {
-                let rgb = widget.get_rgba();
-                this._settings.set_string('custom-menu-label-text-colour', rgb.to_string());
+                const currentEnum = this._settings.get_enum('position-in-panel');
+                if (panelPositionRow.selected !== currentEnum)
+                {
+                    panelPositionRow.selected = currentEnum;
+                }
             });
 
-            colourTextButtonRow.add_suffix(colourTextButton);
-            generalGroup.add(colourTextButtonRow);
+            group.add(panelPositionRow);
 
-            this.add(generalGroup);
+            // Logging toggle
 
-            //
-            // Display some info about the environemnt which may help any troubleshooting
-            //
+            const loggingRow = new Adw.SwitchRow({
+                title: _('Allow Logging'),
+                subtitle: _(
+                    'Turns logging events on or off: ' +
+                    '[Evpn Info] | [Evpn Debug] | [Evpn Trace]'
+                ),
+            });
 
-            let environmentGroup = new Adw.PreferencesGroup({ title: _("Environment") });
+            loggingRow.set_tooltip_text(
+                _(
+                    'Capture extension logs using the following command. ' +
+                    'The output is written to evpn-assistant.log in your ' +
+                    'home directory.'
+                ) +
+                '\n\n' +
+                'journalctl -f /usr/bin/gnome-shell 2>&1 | ' +
+                'grep -i Evpn > ~/evpn-assistant.log'
+            );
 
-            let releaseVersion = (Me.metadata.version) ? Me.metadata.version : _("unknown");
-            let gitVersion = (Me.metadata['git-version']) ? Me.metadata['git-version'] : null;
-            let windowingLabel = (Me.metadata.isWayland) ? "Wayland" : "X11";
+            this._settings.bind(
+                'logging-on-off-toggle',
+                loggingRow,
+                'active',
+                Gio.SettingsBindFlags.DEFAULT
+            );
 
-            // Extension version
-            let evpnassistantVersionRow = new Adw.ActionRow({ title: _("EVPN Assistant Version") });
-            evpnassistantVersionRow.add_suffix(new Gtk.Label({ label: releaseVersion + '' }));
-            environmentGroup.add(evpnassistantVersionRow);
+            group.add(loggingRow);
 
-            // Git version for self builds
-            let gitVersionRow = null;
+            // Custom group icon colour
+
+            group.add(
+                this._createColourRow(
+                    _('Custom Group Icon Colour'),
+                    _(
+                        'Customise the fill colour representing the group icons'
+                    ),
+                    'custom-group-icon-colour'
+                )
+            );
+
+            // Custom menu text colour
+
+            group.add(
+                this._createColourRow(
+                    _('Custom Menu Text Colour'),
+                    _(
+                        'Customise the colour used for menu labels'
+                    ),
+                    'custom-menu-label-text-colour'
+                )
+            );
+
+            // Custom additional icons colours
+
+            group.add(
+                this._createColourRow(
+                    _('Custom the Settings and Disconnect Colour'),
+                    _(
+                        'Customise the colour of the Settings and Disconnect icons'
+                    ),
+                    'additional-menu-icon-colour'
+                )
+            );
+
+            this.add(group);
+        }
+
+        // -----------------------------------------------------------------
+        // Colour selection
+        // -----------------------------------------------------------------
+
+        _createColourRow(title, subtitle, settingsKey)
+        {
+            const colourDialog = new Gtk.ColorDialog({
+                with_alpha: false,
+            });
+
+            const colourButton = new Gtk.ColorDialogButton({
+                dialog: colourDialog,
+                valign: Gtk.Align.CENTER,
+            });
+
+            const colourRow = new Adw.ActionRow({
+                title,
+                subtitle,
+                activatable_widget: colourButton,
+            });
+
+            const rgba = new Gdk.RGBA();
+            const storedColour = this._settings.get_string(settingsKey);
+
+            if (storedColour && rgba.parse(storedColour))
+                colourButton.set_rgba(rgba);
+
+            colourButton.connect('notify::rgba', widget =>
+            {
+                const selectedColour = widget.get_rgba();
+
+                this._settings.set_string(
+                    settingsKey,
+                    selectedColour.to_string()
+                );
+            });
+
+            colourRow.add_suffix(colourButton);
+
+            return colourRow;
+        }
+
+        // -----------------------------------------------------------------
+        // Environment information
+        // -----------------------------------------------------------------
+
+        _buildEnvironment()
+        {
+            const group = new Adw.PreferencesGroup({
+                title: _('Environment'),
+            });
+
+            const version = this._metadata.version ?? _('unknown');
+            const gitVersion = this._metadata['git-version'];
+
+            const versionRow = new Adw.ActionRow({
+                title: _('EVPN Assistant Version'),
+            });
+
+            versionRow.add_suffix(
+                new Gtk.Label({
+                    label: String(version),
+                    selectable: true,
+                    valign: Gtk.Align.CENTER,
+                })
+            );
+
+            group.add(versionRow);
+
             if (gitVersion)
             {
-                gitVersionRow = new Adw.ActionRow({ title: _("Git Version") });
-                gitVersionRow.add_suffix(new Gtk.Label({ label: gitVersion + '' }));
+                const gitVersionRow = new Adw.ActionRow({
+                    title: _('Git Version'),
+                });
+
+                gitVersionRow.add_suffix(
+                    new Gtk.Label({
+                        label: String(gitVersion),
+                        selectable: true,
+                        valign: Gtk.Align.CENTER,
+                    })
+                );
+
+                group.add(gitVersionRow);
             }
-            gitVersion && environmentGroup.add(gitVersionRow);
 
-            // Which version is being used
-            let gnomeVersionRow = new Adw.ActionRow({ title: _("GNOME Version") });
-            gnomeVersionRow.add_suffix(new Gtk.Label({ label: imports.misc.config.PACKAGE_VERSION + '', }));
-            environmentGroup.add(gnomeVersionRow);
-
-            // session type
-            let sessionTypeRow = new Adw.ActionRow({ title: _("Session Type"), });
-            sessionTypeRow.add_suffix(new Gtk.Label({ label: windowingLabel }));
-            environmentGroup.add(sessionTypeRow);
-
-            this.add(environmentGroup);
-
+            // GTK preferences execute in a separate process from GNOME Shell.
+            // Query the installed GNOME Shell package version externally
+            // only if a reliable supported source is available.
             //
-            // Donations and reference to GitHub
-            //
+            // Until then, avoid the legacy imports.misc.config API.
 
-            let imageGroup = new Adw.PreferencesGroup();
-
-            let pixbuf = GdkPixbuf.Pixbuf.new_from_file(Me.path + '/media/icons/donate.svg');
-            let donateImage = Gtk.Picture.new_for_pixbuf(pixbuf);
-            let donateButton = new Gtk.LinkButton({
-                child: donateImage,
-                uri: 'https://www.paypal.com/donate/?hosted_button_id=N8R7KYHP7KQEQ'
+            const sessionRow = new Adw.ActionRow({
+                title: _('Session Type'),
             });
 
-            pixbuf = GdkPixbuf.Pixbuf.new_from_file(Me.path + '/media/icons/github.svg');
-            let githubImage = Gtk.Picture.new_for_pixbuf(pixbuf);
-            let githubButton = new Gtk.LinkButton({
-                child: githubImage,
-                uri: Me.metadata.url,
+            sessionRow.add_suffix(
+                new Gtk.Label({
+                    label: this._getSessionType(),
+                    valign: Gtk.Align.CENTER,
+                })
+            );
+
+            group.add(sessionRow);
+
+            this.add(group);
+        }
+
+        _getSessionType()
+        {
+            // XDG_SESSION_TYPE is normally set by the login session.
+            const sessionType = GLib.getenv('XDG_SESSION_TYPE');
+
+            if (sessionType === 'wayland')
+                return 'Wayland';
+
+            if (sessionType === 'x11')
+                return 'X11';
+
+            return _('Unknown');
+        }
+
+        // -----------------------------------------------------------------
+        // Donation and GitHub links
+        // -----------------------------------------------------------------
+
+        _buildLinks()
+        {
+            const group = new Adw.PreferencesGroup();
+
+            const donateButton = this._createIconLink(
+                'donate.svg',
+                _('Donate to EVPN Assistant'),
+                'https://www.paypal.com/donate/?hosted_button_id=N8R7KYHP7KQEQ'
+            );
+
+            const githubButton = this._createIconLink(
+                'github.svg',
+                _('View EVPN Assistant on GitHub'),
+                this._metadata.url
+            );
+
+            const row = new Adw.ActionRow({
+                title: _('Support and Project Links'),
+            });
+
+            row.add_suffix(donateButton);
+            row.add_suffix(githubButton);
+
+            group.add(row);
+            this.add(group);
+        }
+
+        _createIconLink(filename, accessibleLabel, uri)
+        {
+            const iconPath = GLib.build_filenamev([
+                this._extensionPath,
+                'media',
+                'icons',
+                filename,
+            ]);
+
+            const button = new Gtk.LinkButton({
+                uri,
+                tooltip_text: accessibleLabel,
                 valign: Gtk.Align.CENTER,
-                halign: Gtk.Align.CENTER
             });
 
-            let imagesBox = new Adw.ActionRow();
+            const image = Gtk.Image.new_from_file(iconPath);
 
-            imagesBox.add_prefix(donateButton);
-            imagesBox.add_suffix(githubButton);
+            image.set_pixel_size(48);
 
-            imageGroup.add(imagesBox);
+            button.set_child(image);
 
-            this.add(imageGroup);
+            return button;
         }
     });
