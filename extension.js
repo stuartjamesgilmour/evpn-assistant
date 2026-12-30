@@ -5,12 +5,12 @@
 // JavaScript Gnome extension for ExpressVPN Shell Control.
 // 
 // @author    : Stuart J Gilmour
-// @copyright : Copyright 2022, Stuart J Gilmour.
+// @copyright : Copyright 2026, Stuart J Gilmour.
 // 
 // @license
 // The MIT License (MIT)
 //
-// Copyright 2022, Stuart J Gilmour
+// Copyright 2026, Stuart J Gilmour
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -33,62 +33,44 @@
 
 const GETTEXT_DOMAIN = 'evpn-assistant';
 
-const GObject = imports.gi.GObject;
-const St = imports.gi.St;
-const Gio = imports.gi.Gio;
-const GLib = imports.gi.GLib;
-const PanelMenu = imports.ui.panelMenu;
-const PopupMenu = imports.ui.popupMenu;
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-const EvpnAssistantMenu = Me.imports.extensionmenu;
-const Main = imports.ui.main;
-
-const _ = ExtensionUtils.gettext;
-
-var evpnAssistantMenu;
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as EvpnAssistantMenu from './extensionmenu.js';
+import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // EvpnAssistant - controlling class for the applet
 //
 // Expected log sequence:
 //
-// Initialising ExpressVPN Shell Assistant version: 1.0.0
+// Initialising ExpressVPN Shell Assistant version: 2.0.0
 // EvpnAssistant Constructor
-// Enabling ExpressVPN Shell Assistant version 1.0.0
-class EvpnAssistant
+// Enabling ExpressVPN Shell Assistant version 2.0.0
+export default class EvpnAssistant extends Extension
 {
-    // The object is created in the init function and thus the constructor is called.
-    constructor(uuid)
-    {
-        log("EvpnAssistant Constructor");
-
-        ExtensionUtils.initTranslations(GETTEXT_DOMAIN);
-        this._uuid = uuid;
-    }
-
     // enable is called after the extension is loaded. 
     enable()
     {
-        log(`Enabling ${Me.metadata.name} version ${Me.metadata.version}`);
+        log(`Enabling ${this.metadata.name} version ${this.metadata.version}`);
 
-        evpnAssistantMenu = new EvpnAssistantMenu.EvpnAssistMenu();
+        this._settings = this.getSettings();
+        this._evpnAssistantMenu = new EvpnAssistantMenu.EvpnAssistMenu(this.metadata, this.dir, this._settings, this.openPreferences.bind(this));
     }
 
     disable()
     {
         // Disconnect all menu signals
-        evpnAssistantMenu.disconnectSignals(true);
-        evpnAssistantMenu.destroy();
-        evpnAssistantMenu = null;
+        if(this._evpnAssistantMenu)
+        {
+            this._evpnAssistantMenu.disconnectSignals(true);
+            this._evpnAssistantMenu.destroy();
+            this._evpnAssistantMenu = null;
+        }
 
-        log(`Disabling ${Me.metadata.name} version ${Me.metadata.version}`);
+        log(`Disabling ${this.metadata.name} version ${this.metadata.version}`);
     }
-}
-
-// This function is called first when the extension is loaded
-function init(meta)
-{
-    log(`Initialising ${Me.metadata.name} version: ${Me.metadata.version}`);
-
-    return new EvpnAssistant(meta.uuid);
 }

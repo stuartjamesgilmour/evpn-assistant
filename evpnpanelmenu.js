@@ -5,14 +5,14 @@
 //  JavaScript Gnome extension for ExpressVPN Shell Control.
 //
 //  @author Stuart J Gilmour
-//  @copyright Copyright 2022, Stuart J Gilmour.
+//  @copyright Copyright 2026, Stuart J Gilmour.
 //
 
 //
 // @license
 // The MIT License (MIT)
 // 
-// Copyright 2022, Stuart J Gilmour
+// Copyright 2026, Stuart J Gilmour
 // 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -33,17 +33,14 @@
 // THE SOFTWARE.
 //
 
-const GObject = imports.gi.GObject;
-const St = imports.gi.St;
-const Gio = imports.gi.Gio;
-const Clutter = imports.gi.Clutter;
-const cairo = imports.cairo;
-const GLib = imports.gi.GLib;
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-const Utils = Me.imports.utils;
-const PanelMenu = imports.ui.panelMenu;
-const Main = imports.ui.main;
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as Utils from './utils.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const IconSizeX = 28;
 const IconSizeY = 28;
@@ -57,7 +54,7 @@ const EvpnAssistantMenuPosition = { CENTER: 0, RIGHT: 1, LEFT: 2 };
 // @constructor
 // @return {Object} menu widget instance
 // 
-var EvpnAssistPanelMenu = GObject.registerClass(
+export const EvpnAssistPanelMenu = GObject.registerClass(
     {
         GTypeName: 'EvpnAssistPanelMenu',
         Properties:
@@ -67,19 +64,41 @@ var EvpnAssistPanelMenu = GObject.registerClass(
     },
     class EvpnAssistPanelMenu extends PanelMenu.Button 
     {
-        _init(params) 
+        _init(params, metadata, mainDir, settings, preferences) 
         {
+            // Store the settings object
+            this._settings = settings;
+
+            // Store the main directory
+            this._mainDir = mainDir;
+
+            // Store the metadata
+            this._metadata = metadata;
+
+            // Store the preferences function
+            this._preferences = preferences;
+
             // Polling defaults to every 10 seconds
             this._pollingInterval = 60;
             this._pollHandle = -1;
             this._indicatorPosition = EvpnAssistantMenuPosition.CENTER;
             this._indicatorPositionBackUp = -1;
 
-            super._init(0.0, Me.metadata.name, false);
-            this._icon = new St.Icon({ style_class: 'system-status-icon' });
-            this._icon.gicon = Gio.icon_new_for_string(params.iconFile), this.add_actor(this._icon);
+            super._init(0.0, this._metadata.name, false);
+
+            const fullIconPath = `${this._mainDir.get_path()}/media/icons/evpnnotconnected.svg`;
+            Utils.logDebug(`Loading panel icon from: ${fullIconPath}`);
+
+            this._panelIcon = new St.Icon({
+                gicon: Gio.icon_new_for_string(`${this._mainDir.get_path()}/media/icons/evpnnotconnected.svg`),
+                style_class: 'system-status-icon',
+            });
+
+            this.add_child(this._panelIcon);
 
             this.setPositionInPanel();
+
+            Main.panel.menuManager.addMenu(this.menu);
         }
 
         // 
@@ -121,24 +140,24 @@ var EvpnAssistPanelMenu = GObject.registerClass(
         // 
         _getIconByPath(iconPath)
         {
-            let icon = null;
             let themeContext = St.ThemeContext.get_for_stage(global.stage);
 
             try
             {
-                icon = new St.Icon({ gicon: Gio.icon_new_for_string(iconPath), style_class: 'system-status-icon' });
-                icon.set_size(IconSizeX * themeContext.scaleFactor, IconSizeY * themeContext.scaleFactor);
+                let gicon = Gio.Icon.new_for_string(iconPath);
 
-                let shaders = this._updateIconColourEffect(this._customHexCodeColour);
-                icon.add_effect(shaders);
+                let sizeX = typeof IconSizeX !== 'undefined' ? IconSizeX : 16;
+                let sizeY = typeof IconSizeY !== 'undefined' ? IconSizeY : 16;
+
+                gicon.set_size(sizeX * themeContext.scaleFactor, sizeY * themeContext.scaleFactor);
             }
             catch (e)
             {
-                logError(e, `Couldn't find icon or apply icon effect: ${iconPath}`);
+                logError(e, `Couldn't find icon or apply icon styling: ${iconPath}`);
                 return null;
             }
 
-            return icon;
+            return gicon;
         }
 
         //
@@ -149,9 +168,9 @@ var EvpnAssistPanelMenu = GObject.registerClass(
         //
         UpdateVpnIconStatus(vpnStatus)
         {
-            if (vpnStatus === Symbol.for("NotConnected"))
+            if (vpnStatus === Symbol.for("Disconnected"))
             {
-                this._setIconToNotConnected();
+                this._setIconToDisconnected();
             }
             else if (vpnStatus === Symbol.for("Pending"))
             {
@@ -166,28 +185,37 @@ var EvpnAssistPanelMenu = GObject.registerClass(
         //
         // Update the main button icon to the connected state
         //
-
         _setIconToConnected() 
         {
-            this._icon.gicon = Gio.icon_new_for_string(Me.dir.get_path() + '/media/icons/evpnconnected.svg');
+            // Create a native GFile instance for your icon path
+            const iconFile = Gio.File.new_for_path(`${this._mainDir.get_path()}/media/icons/evpnconnected.svg`);
+
+            // Assign a explicit FileIcon wrapper to the gicon property
+            this._panelIcon.gicon = Gio.FileIcon.new(iconFile);
         }
 
         //
         // Update the main button icon to the NOT connected state
         //
-
-        _setIconToNotConnected() 
+        _setIconToDisconnected() 
         {
-            this._icon.gicon = Gio.icon_new_for_string(Me.dir.get_path() + '/media/icons/evpnnotconnected.svg');
+            // Create a native GFile instance for your icon path
+            const iconFile = Gio.File.new_for_path(`${this._mainDir.get_path()}/media/icons/evpnnotconnected.svg`);
+
+            // Assign a explicit FileIcon wrapper to the gicon property
+            this._panelIcon.gicon = Gio.FileIcon.new(iconFile);
         }
 
         //
         // Update the main button icon to the pending state
         //
-
         _setIconToPending() 
         {
-            this._icon.gicon = Gio.icon_new_for_string(Me.dir.get_path() + '/media/icons/evpnpending.svg');
+            // Create a native GFile instance for your icon path
+            const iconFile = Gio.File.new_for_path(`${this._mainDir.get_path()}/media/icons/evpnpending.svg`);
+
+            // Assign a explicit FileIcon wrapper to the gicon property
+            this._panelIcon.gicon = Gio.FileIcon.new(iconFile);
         }
 
         //
@@ -257,7 +285,9 @@ var EvpnAssistPanelMenu = GObject.registerClass(
             if (this._indicatorPositionBackUp === this._indicatorPosition)
                 return;
 
-            this.get_parent().remove_actor(this);
+            this.get_parent().remove_child(this);
+
+            Utils.logDebug(`Indicator Position: ${this._indicatorPosition}`);
 
             switch (this._indicatorPosition)
             {
@@ -303,17 +333,14 @@ var EvpnAssistPanelMenu = GObject.registerClass(
         // @param {string} hexcode for a given colour
         // @return {Object} effect
         // 
-        _updateIconColourEffect(hexColourCodeString)
+        _updateIconColourEffect(customHex)
         {
-            if (hexColourCodeString === undefined)
-                hexColourCodeString = '#e95420';
+            Utils.logDebug(customHex);
 
-            let colourEffect = new Clutter.BrightnessContrastEffect();
+            const hex = customHex;
+            if (hex)
+                return hex;
 
-            let colour = Clutter.Color.from_string(hexColourCodeString)[1];
-            // Utils.logDebug(colour.to_string().slice(0, 7));
-
-            colourEffect.brightness = colour;
-            return colourEffect;
+            return '#e95420';
         }
     });

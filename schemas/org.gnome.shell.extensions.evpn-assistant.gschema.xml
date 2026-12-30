@@ -36,7 +36,11 @@
     </key>
     <key type="s" name="custom-menu-label-text-colour">
       <default>'rgb(237,51,59)'</default>
-      <summary>Custom the mneu label text colour</summary>
+      <summary>Customise the menu label colour</summary>
+    </key>
+    <key type="s" name="additional-menu-icon-colour">
+      <default>'rgb(237,51,59)'</default>
+      <summary>Customise the settings / Disconnect colour</summary>
     </key>
   </schema>
 </schemalist>
