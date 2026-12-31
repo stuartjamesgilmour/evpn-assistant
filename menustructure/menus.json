@@ -12,6 +12,9 @@
             ]
         },
         {
+            "groupLabel": "separator"
+        },
+        {
             "groupLabel": "Australasia",
             "groupIconPath": "/media/icons/groupflags-symbolic.svg",
             "items": [
@@ -61,6 +64,9 @@
                     "itemVpnCode": "fiji"
                 }
             ]
+        },
+        {
+            "groupLabel": "separator"
         },
         {
             "groupLabel": "United Kingdom",
@@ -232,6 +238,9 @@
                     "itemVpnCode": "italy-milan"
                 }
             ]
+        },
+        {
+            "groupLabel": "separator"
         },
         {
             "groupLabel": "Europe - Other",
@@ -473,6 +482,9 @@
                     "itemVpnCode": "uzbekistan"
                 }
             ]
+        },
+        {
+            "groupLabel": "separator"
         },
         {
             "groupLabel": "United States of America",
@@ -978,6 +990,9 @@
             ]
         },
         {
+            "groupLabel": "separator"
+        },
+        {
             "groupLabel": "Asia Pacific",
             "groupIconPath": "/media/icons/groupflags-symbolic.svg",
             "items": [
@@ -1142,6 +1157,9 @@
                     "itemVpnCode": "vietnam"
                 }
             ]
+        },
+        {
+            "groupLabel": "separator"
         },
         {
             "groupLabel": "Middle East and Africa",
@@ -1323,6 +1341,9 @@
                     "itemVpnCode": "united-arab-emirates"
                 }
             ]
+        },
+        {
+            "groupLabel": "separator"
         },
         {
             "groupLabel": "Gaming - Europe",
