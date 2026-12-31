@@ -205,7 +205,6 @@ export const EvpnAssistMenu = GObject.registerClass(
                Utils.logDebug("Creating menu from JSON file");
 
                let icon;
-               let signal;
                let menuItems = [];
 
                let fullFilenameAndPath = this._mainDir.get_path() + "/menustructure/menus.json";
@@ -272,7 +271,7 @@ export const EvpnAssistMenu = GObject.registerClass(
                               }
 
                               // Loop through nested child items inline
-                              const itemArray = groupsArray["items"];
+                              const itemArray = groupsArray["items"] || [];
                               for (let idx = 0; idx < itemArray.length; ++idx)
                               {
                                    let obj = itemArray[idx];
@@ -292,7 +291,7 @@ export const EvpnAssistMenu = GObject.registerClass(
                                         }
                                    }
 
-                                   this._connectSignalToMenuItem(signal, submenuItem, obj);
+                                   this._connectSignalToMenuItem(submenuItem, obj);
                                    popupMenuGroupExpander.menu.addMenuItem(submenuItem);
                               }
 
@@ -314,8 +313,9 @@ export const EvpnAssistMenu = GObject.registerClass(
           // _connectSignalToMenuItem - wire up the menu action based on the 'item' specified parameters
           //
 
-          _connectSignalToMenuItem(signal, menuItem, item)
+          _connectSignalToMenuItem(menuItem, item)
           {
+                let signal;
                signal = menuItem.connect('activate', async () =>
                {
                     Utils.logDebug("Signal Event: activate");
@@ -355,6 +355,15 @@ export const EvpnAssistMenu = GObject.registerClass(
                // Include additional menu items such as the disconnect and settings
                for (let additionalMenuItem of this._createAdditionalMenuItems())
                     this.menu.addMenuItem(additionalMenuItem);
+
+               // Refresh separator visibility: the rebuild happens during the
+               // open-state-changed emission, so handlers connected to the newly
+               // added separators are not invoked for the in-progress emission.
+               for (let menuItem of this.menu._getMenuItems())
+               {
+                    if (menuItem instanceof PopupMenu.PopupSeparatorMenuItem)
+                         this.menu._updateSeparatorVisibility(menuItem);
+               }
           }
 
           //
@@ -375,8 +384,8 @@ export const EvpnAssistMenu = GObject.registerClass(
                // Add a popup menu separator
                items = items.concat([new PopupMenu.PopupSeparatorMenuItem()]);
 
-               // 1. Initialize the Base Menu Container (It is itself a ClutterActor)
-               let settingsVpnItem = new PopupMenu.PopupBaseMenuItem();
+               // 1. Initialize the Settings Menu Item
+               let settingsVpnItem = new PopupMenu.PopupMenuItem(_("Settings"));
 
                // 2. Fetch layout variables
                let themeContext = St.ThemeContext.get_for_stage(global.stage);
@@ -394,32 +403,19 @@ export const EvpnAssistMenu = GObject.registerClass(
                });
                // Set styling explicitly to avoid object creation crashes
                iconActor.set_style(`-st-icon-style: symbolic; color: ${iconColour};`);
+               iconActor.margin_right = 8;
 
-               // 4. Construct the Label Actor safely 
-               // (Using native vertical alignment property name to avoid Clutter namespace crashes)
-               let labelActor = new St.Label({
-                    text: _("Settings"),
-                    x_expand: true,
-                    y_align: Clutter.ActorAlign.START// 2 corresponds directly to Clutter.ActorAlign.CENTER without needing the import
-               });
+               settingsVpnItem.insert_child_at_index(iconActor, 0);
 
-               // 5. Append directly into the menu item (No .actor prefix needed!)
-               settingsVpnItem.add_child(iconActor);
-               settingsVpnItem.add_child(labelActor);
-
+               // 4. Apply custom styling to the label
                if (this._customMenuItemHexCodeColour === undefined)
                     this._customMenuItemHexCodeColour = '#e95420';
 
-               labelActor.clutter_text.set_markup((` <span fgcolor="${this._customMenuItemHexCodeColour}">${labelActor.text}</span>`));
-
-               let settingsItemBox = new St.BoxLayout();
-               settingsItemBox.horizontal = true;
-               settingsItemBox.add_child(labelActor);
-
-               settingsVpnItem.insert_child_at_index(settingsItemBox, 1);
+               settingsVpnItem.label.y_align = Clutter.ActorAlign.START;
+               settingsVpnItem.label.clutter_text.set_markup((` <span fgcolor="${this._customMenuItemHexCodeColour}">${_("Settings")}</span>`));
 
                signal = settingsVpnItem.connect(
-                    'button-press-event',
+                    'activate',
                     async () =>
                     {
                          try
@@ -443,8 +439,8 @@ export const EvpnAssistMenu = GObject.registerClass(
                // Disconnect menu item
                //
 
-               // 1. Initialize the Base Menu Container (It is itself a ClutterActor)
-               let disconnectVpnItem = new PopupMenu.PopupBaseMenuItem();
+               // 1. Initialize the Disconnect Menu Item
+               let disconnectVpnItem = new PopupMenu.PopupMenuItem(_("Disconnect"));
 
                // 2. Fetch layout variables
                let themeContextDisconnect = St.ThemeContext.get_for_stage(global.stage);
@@ -462,32 +458,19 @@ export const EvpnAssistMenu = GObject.registerClass(
                });
                // Set styling explicitly to avoid object creation crashes
                iconActorDisconnect.set_style(`-st-icon-style: symbolic; color: ${iconColourDisconnect};`);
+               iconActorDisconnect.margin_right = 8;
 
-               // 4. Construct the Label Actor safely 
-               // (Using native vertical alignment property name to avoid Clutter namespace crashes)
-               let labelActorDisconnect = new St.Label({
-                    text: _("Disconnect"),
-                    x_expand: true,
-                    y_align: Clutter.ActorAlign.START// 2 corresponds directly to Clutter.ActorAlign.CENTER without needing the import
-               });
+               disconnectVpnItem.insert_child_at_index(iconActorDisconnect, 0);
 
-               // 5. Append directly into the menu item (No .actor prefix needed!)
-               disconnectVpnItem.add_child(iconActorDisconnect);
-               disconnectVpnItem.add_child(labelActorDisconnect);
-
+               // 4. Apply custom styling to the label
                if (this._customMenuItemHexCodeColour === undefined)
                     this._customMenuItemHexCodeColour = '#e95420';
 
-               labelActorDisconnect.clutter_text.set_markup((` <span fgcolor="${this._customMenuItemHexCodeColour}">${labelActorDisconnect.text}</span>`));
-
-               let disconnectItemBox = new St.BoxLayout();
-               disconnectItemBox.horizontal = true;
-               disconnectItemBox.add_child(labelActorDisconnect);
-
-               disconnectVpnItem.insert_child_at_index(disconnectItemBox, 1);
+               disconnectVpnItem.label.y_align = Clutter.ActorAlign.START;
+               disconnectVpnItem.label.clutter_text.set_markup((` <span fgcolor="${this._customMenuItemHexCodeColour}">${_("Disconnect")}</span>`));
 
                signal = disconnectVpnItem.connect(
-                    'button-press-event',
+                    'activate',
                     async () =>
                     {
                          let vpnStatus = await this._performDisconnectMenuAction();
